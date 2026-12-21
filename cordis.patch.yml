@@ -1,0 +1,5 @@
+# Bundle layer for the desktop/web profile. The browser half is discovered
+# through package.json > dsh.client and exports["./client"].
+- insert:
+    - id: dsh-skin-studio
+      name: '@local/dsh-skin-studio'

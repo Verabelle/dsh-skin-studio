@@ -1,0 +1,20 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="dsh-skin-palette-fill" x1="6" y1="6" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6FA8FF"/>
+      <stop offset="1" stop-color="#675BE8"/>
+    </linearGradient>
+    <mask id="dsh-skin-palette-hole">
+      <rect width="36" height="36" fill="#fff"/>
+      <circle cx="18.4" cy="19" r="2.8" fill="#000"/>
+    </mask>
+  </defs>
+  <path
+    d="M18.1 5.8C10.9 5.8 5 11 5 17.6c0 6.7 5.9 12 13.1 12 2.3 0 3.8-1.2 3.8-2.8 0-1.4-1-2.1-1-3.2 0-1.1.9-1.8 2.2-1.8h2.5c2.9 0 4.9-2.1 4.9-5.2 0-6-5.9-10.8-12.4-10.8Z"
+    fill="url(#dsh-skin-palette-fill)"
+    mask="url(#dsh-skin-palette-hole)"/>
+  <circle cx="11.6" cy="17.2" r="2.05" fill="#73DBB8"/>
+  <circle cx="13.9" cy="11.7" r="2.05" fill="#FFD166"/>
+  <circle cx="20.2" cy="10.1" r="2.05" fill="#FF8FB3"/>
+  <circle cx="25.4" cy="13.5" r="2.05" fill="#FFFFFF"/>
+</svg>
