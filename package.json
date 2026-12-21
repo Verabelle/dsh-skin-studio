@@ -25,6 +25,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "docs",
     "lib/assets"
   ],
   "dsh": {
