@@ -15,7 +15,10 @@ window.__ModuleLoader__.load({
     const MAX_INTERVAL_SEC = 86400
     const THEME_SOURCE = 'dsh-skin-studio'
     const THEME_FADE_MS = 900
-    const DEMO_MARKER_ID = 'meta-demo-cats-v2'
+    const DEMO_MARKER_ID = 'meta-demo-garden-v3'
+    const LEGACY_DEMO_MARKER_IDS = ['meta-demo-cats-v1', 'meta-demo-cats-v2']
+    const LEGACY_DEMO_WALLPAPER_IDS = ['w-demo-cat-fish', 'w-demo-cat-duck']
+    const LEGACY_DEMO_SIDEBAR_NAMES = ['叼鱼小猫.jpg', '叼鱼小猫·侧栏.jpg']
     const DEMO_ACCENT = '#e39a1a'
     const DEMO_WALLPAPER = { intervalSec: 15, opacity: 0.58 }
     const DEMO_SIDEBAR = {
@@ -30,23 +33,17 @@ window.__ModuleLoader__.load({
     )
     const DEMO_ASSETS = [
       {
-        id: 'w-demo-cat-fish',
+        id: 'w-demo-meadow',
         kind: 'wallpaper',
-        name: '叼鱼小猫.jpg',
-        url: resolveAssetUrl('plugins/@local/dsh-skin-studio/assets/demo/demo-cat-fish-5194a5a82f01.jpg'),
-      },
-      {
-        id: 'w-demo-cat-duck',
-        kind: 'wallpaper',
-        name: '头顶小鸭.jpg',
-        url: resolveAssetUrl('plugins/@local/dsh-skin-studio/assets/demo/demo-cat-duck-b4e18efbe03b.jpg'),
+        name: '草地推车.jpg',
+        url: resolveAssetUrl('plugins/@local/dsh-skin-studio/assets/demo/demo-meadow-8d688e771dcf.jpg'),
       },
     ]
     const DEMO_SIDEBAR_ASSET = {
       id: SIDEBAR_IMAGE_ID,
       kind: 'sidebar',
-      name: '叼鱼小猫·侧栏.jpg',
-      url: resolveAssetUrl('plugins/@local/dsh-skin-studio/assets/demo/demo-cat-sidebar-a7f4188574a6.jpg'),
+      name: '树屋.jpg',
+      url: resolveAssetUrl('plugins/@local/dsh-skin-studio/assets/demo/demo-treehouse-873690f12c49.jpg'),
     }
     const CLIPBOARD_IMAGE_TYPES = [
       'image/png', 'image/jpeg', 'image/webp', 'image/gif',
@@ -1511,11 +1508,12 @@ html[data-dsh-skin-sidebar='image'] #root div:has(> [data-slot='sidebar'])::befo
       })
     }
 
-    function putRecords(database, records) {
+    function putRecords(database, records, removedIds) {
       return new Promise((resolve, reject) => {
         const transaction = database.transaction(DB_STORE, 'readwrite')
         const store = transaction.objectStore(DB_STORE)
         for (const record of records) store.put(record)
+        for (const id of removedIds || []) store.delete(id)
         transaction.oncomplete = () => { resolve() }
         transaction.onerror = () => { reject(transaction.error || new Error('Could not save images')) }
         transaction.onabort = () => { reject(transaction.error || new Error('Could not save images')) }
@@ -1667,10 +1665,17 @@ html[data-dsh-skin-sidebar='image'] #root div:has(> [data-slot='sidebar'])::befo
         const images = []
         let sidebarImage = null
         let demoSeeded = false
+        let legacyDemoSeen = false
+        const legacyMarkerIds = []
         for (const record of records) {
           if (!record || typeof record !== 'object') continue
           if (record.id === DEMO_MARKER_ID) {
             demoSeeded = true
+            continue
+          }
+          if (LEGACY_DEMO_MARKER_IDS.includes(record.id)) {
+            legacyDemoSeen = true
+            legacyMarkerIds.push(record.id)
             continue
           }
           const blob = record.blob
@@ -1703,35 +1708,51 @@ html[data-dsh-skin-sidebar='image'] #root div:has(> [data-slot='sidebar'])::befo
         if (currentId !== null && !images.some((image) => image.id === currentId)) currentId = null
         if (currentId === null && images.length > 0) currentId = images[0].id
         let useDemoSettings = false
-        if (!demoSeeded && images.length + DEMO_ASSETS.length <= MAX_IMAGES) {
+        if (!demoSeeded) {
+          const legacyWallpapers = images.filter((image) => LEGACY_DEMO_WALLPAPER_IDS.includes(image.id))
+          const legacyWallpaperIds = new Set(legacyWallpapers.map((image) => image.id))
+          const legacySidebar = sidebarImage !== null && LEGACY_DEMO_SIDEBAR_NAMES.includes(sidebarImage.name)
+          const emptyLibrary = images.length === 0 && sidebarImage === null
+          const remainingWallpaperCount = images.length - legacyWallpapers.length
+          const shouldSeedWallpaper = legacyWallpapers.length > 0 || remainingWallpaperCount === 0
+          const canSeedWallpaper = shouldSeedWallpaper && remainingWallpaperCount + DEMO_ASSETS.length <= MAX_IMAGES
+          const shouldSeedSidebar = sidebarImage === null || legacySidebar
+          useDemoSettings = !legacyDemoSeen && emptyLibrary
+          const assets = [
+            ...(canSeedWallpaper ? DEMO_ASSETS : []),
+            ...(shouldSeedSidebar ? [DEMO_SIDEBAR_ASSET] : []),
+          ]
           try {
-            const assets = sidebarImage ? DEMO_ASSETS : [...DEMO_ASSETS, DEMO_SIDEBAR_ASSET]
-            const fetched = await Promise.all(assets.map(async (asset) => {
-              const response = await fetch(asset.url)
-              if (!response || !response.ok) throw new Error(`demo asset HTTP ${response ? response.status : 'error'}`)
-              const blob = await response.blob()
-              if (!blob || blob.size === 0) throw new Error('demo asset is empty')
-              return { asset, blob }
-            }))
+            let demoRecords = []
+            if (assets.length > 0) {
+              const fetched = await Promise.all(assets.map(async (asset) => {
+                const response = await fetch(asset.url)
+                if (!response || !response.ok) throw new Error(`demo asset HTTP ${response ? response.status : 'error'}`)
+                const blob = await response.blob()
+                if (!blob || blob.size === 0) throw new Error('demo asset is empty')
+                return { asset, blob }
+              }))
+              if (disposed) return
+              const stamp = Date.now()
+              demoRecords = fetched.map(({ asset, blob }, index) => ({
+                id: asset.id,
+                kind: asset.kind,
+                name: asset.name,
+                type: blob.type || 'image/jpeg',
+                size: blob.size,
+                addedAt: stamp + index,
+                blob,
+              }))
+            }
             if (disposed) return
-            const stamp = Date.now()
-            const demoRecords = fetched.map(({ asset, blob }, index) => ({
-              id: asset.id,
-              kind: asset.kind,
-              name: asset.name,
-              type: blob.type || 'image/jpeg',
-              size: blob.size,
-              addedAt: stamp + index,
-              blob,
-            }))
+            const idsToRemove = [...new Set([...legacyMarkerIds, ...legacyWallpaperIds])]
             await putRecords(database, [
               ...demoRecords,
-              { id: DEMO_MARKER_ID, kind: 'meta', name: 'demo', addedAt: stamp },
-            ])
+              { id: DEMO_MARKER_ID, kind: 'meta', name: 'demo', addedAt: Date.now() },
+            ], idsToRemove)
             if (disposed) return
-            const demoIds = new Set(demoRecords.map((record) => record.id))
             for (let index = images.length - 1; index >= 0; index -= 1) {
-              if (demoIds.has(images[index].id)) {
+              if (legacyWallpaperIds.has(images[index].id)) {
                 URL.revokeObjectURL(images[index].url)
                 images.splice(index, 1)
               }
@@ -1745,9 +1766,15 @@ html[data-dsh-skin-sidebar='image'] #root div:has(> [data-slot='sidebar'])::befo
               }
             }
             images.sort((left, right) => left.addedAt - right.addedAt || String(left.id).localeCompare(String(right.id)))
-            currentId = DEMO_ASSETS[0].id
-            useDemoSettings = true
+            if (useDemoSettings) {
+              currentId = DEMO_ASSETS[0].id
+            } else if (currentId === null || !images.some((image) => image.id === currentId)) {
+              currentId = images.some((image) => image.id === DEMO_ASSETS[0].id)
+                ? DEMO_ASSETS[0].id
+                : (images.length > 0 ? images[0].id : null)
+            }
           } catch (error) {
+            useDemoSettings = false
             console.error('[dsh-skin-studio] could not install the demo images', error)
           }
         }

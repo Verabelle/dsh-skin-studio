@@ -58,9 +58,8 @@ assert.ok(manifest.files.includes('lib/assets'))
 assert.equal(manifest.exports['./assets/*'], './lib/assets/*')
 
 const demoFiles = [
-  'demo-cat-fish-5194a5a82f01.jpg',
-  'demo-cat-duck-b4e18efbe03b.jpg',
-  'demo-cat-sidebar-a7f4188574a6.jpg',
+  'demo-meadow-8d688e771dcf.jpg',
+  'demo-treehouse-873690f12c49.jpg',
 ]
 for (const file of demoFiles) {
   const bytes = readFileSync(new URL(`../lib/assets/demo/${file}`, import.meta.url))
@@ -69,6 +68,13 @@ for (const file of demoFiles) {
   const revision = createHash('sha1').update(bytes).digest('hex').slice(0, 12)
   assert.ok(file.includes(`-${revision}.jpg`), `${file} keeps its content revision`)
   assert.ok(read('client.js').includes(file), `client.js references ${file}`)
+}
+for (const retired of [
+  'demo-cat-fish-5194a5a82f01.jpg',
+  'demo-cat-duck-b4e18efbe03b.jpg',
+  'demo-cat-sidebar-a7f4188574a6.jpg',
+]) {
+  assert.equal(existsSync(new URL(`../lib/assets/demo/${retired}`, import.meta.url)), false, `${retired} is retired`)
 }
 
 for (const localeFile of ['locale/en.json', 'locale/zh.json']) {
